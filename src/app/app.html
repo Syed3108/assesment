@@ -1,0 +1,471 @@
+<div class="app-shell">
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Loom home">
+      <span class="brand-mark" aria-hidden="true">L</span>
+      <span class="brand-name">loom<span>.</span></span>
+    </a>
+    <div class="topbar-meta">
+      <span class="status-dot" aria-hidden="true"></span>
+      <span>Assortment workspace</span>
+    </div>
+  </header>
+
+  <main class="page">
+    <section class="page-intro">
+      <div>
+        <p class="eyebrow">CATALOGUE TO CART</p>
+        <h1>Build your size ratios.</h1>
+        <p class="intro-copy">
+          Pick products, group them by the attributes that matter, and set a size mix for every
+          grade.
+        </p>
+      </div>
+      <div class="stepper" aria-label="Workflow steps">
+        <div class="step">
+          <span class="step-number">01</span>
+          <span>Catalogue</span>
+        </div>
+        <span class="step-line" aria-hidden="true"></span>
+        <div class="step">
+          <span class="step-number">02</span>
+          <span>Cart</span>
+        </div>
+        <span class="step-line" aria-hidden="true"></span>
+        <div class="step">
+          <span class="step-number">03</span>
+          <span>Ratios</span>
+        </div>
+      </div>
+    </section>
+
+    @if (errorMessage()) {
+      <div class="notice notice-error" role="alert">
+        <span class="notice-icon" aria-hidden="true">!</span>
+        <span>{{ errorMessage() }}</span>
+        <button
+          class="notice-close"
+          type="button"
+          aria-label="Dismiss error"
+          (click)="errorMessage.set('')"
+        >
+          ×
+        </button>
+      </div>
+    }
+
+    @if (successMessage()) {
+      <div class="notice notice-success" role="status">
+        <span class="notice-icon" aria-hidden="true">✓</span>
+        <span>{{ successMessage() }}</span>
+        <button
+          class="notice-close"
+          type="button"
+          aria-label="Dismiss message"
+          (click)="successMessage.set('')"
+        >
+          ×
+        </button>
+      </div>
+    }
+
+    <div class="workspace-grid">
+      <section class="catalogue-column">
+        <section
+          class="upload-panel"
+          [class.upload-panel-loaded]="catalogue().length > 0"
+          (dragover)="allowDrop($event)"
+          (drop)="onFileDrop($event)"
+        >
+          <div class="upload-icon" aria-hidden="true">
+            @if (catalogue().length > 0) {
+              <span>✓</span>
+            } @else {
+              <span>↥</span>
+            }
+          </div>
+          <div class="upload-copy">
+            <p class="section-kicker">STEP 01 <span>·</span> YOUR SOURCE</p>
+            @if (catalogue().length > 0) {
+              <h2>Catalogue ready</h2>
+              <p>
+                {{ catalogue().length }} products from <strong>{{ fileName() }}</strong>
+              </p>
+            } @else {
+              <h2>Start with a catalogue</h2>
+              <p>Drop an .xlsx file here, or browse your files.</p>
+            }
+          </div>
+          <div class="upload-actions">
+            <input
+              #catalogueInput
+              class="visually-hidden"
+              type="file"
+              accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+              (change)="onFileSelected($event)"
+            />
+            <button
+              class="button button-outline"
+              type="button"
+              [disabled]="busy()"
+              (click)="catalogueInput.click()"
+            >
+              {{
+                busy() ? 'Reading file…' : catalogue().length > 0 ? 'Replace file' : 'Browse files'
+              }}
+            </button>
+            @if (catalogue().length === 0) {
+              <button
+                class="text-button"
+                type="button"
+                [disabled]="busy()"
+                (click)="loadSampleCatalogue()"
+              >
+                Try sample catalogue
+              </button>
+            }
+          </div>
+        </section>
+
+        <section class="panel products-panel">
+          <div class="panel-heading">
+            <div>
+              <p class="section-kicker">STEP 02 <span>·</span> SELECT PRODUCTS</p>
+              <h2>
+                Catalogue <span class="heading-count">{{ catalogue().length }}</span>
+              </h2>
+            </div>
+            @if (catalogue().length > 0) {
+              <span class="result-count">{{ visibleProducts().length }} shown</span>
+            }
+          </div>
+
+          @if (catalogue().length > 0) {
+            <div class="catalogue-toolbar">
+              <label class="search-field">
+                <span class="search-icon" aria-hidden="true">⌕</span>
+                <span class="visually-hidden">Search products</span>
+                <input
+                  type="search"
+                  placeholder="Search products, styles, colours…"
+                  [ngModel]="searchText()"
+                  (ngModelChange)="searchText.set($event)"
+                />
+              </label>
+              <label class="filter-field">
+                <span class="visually-hidden">Filter by category</span>
+                <select [ngModel]="categoryFilter()" (ngModelChange)="categoryFilter.set($event)">
+                  @for (category of categoryOptions(); track category) {
+                    <option [value]="category">{{ category }}</option>
+                  }
+                </select>
+              </label>
+            </div>
+
+            <div class="table-wrap">
+              <table class="product-table">
+                <thead>
+                  <tr>
+                    <th scope="col">PRODUCT</th>
+                    <th scope="col">AVAILABLE SIZES</th>
+                    <th scope="col">GRADE</th>
+                    <th scope="col"><span class="visually-hidden">Action</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (product of visibleProducts(); track product.id) {
+                    <tr>
+                      <td>
+                        <div class="product-name">{{ product.name }}</div>
+                        <div class="product-meta">
+                          @if (product.brand) {
+                            <span>{{ product.brand }}</span>
+                            <span class="meta-separator">·</span>
+                          }
+                          @if (product.colour) {
+                            <span>{{ product.colour }}</span>
+                          }
+                          @if (product.styleCode) {
+                            <span class="meta-code">{{ product.styleCode }}</span>
+                          }
+                        </div>
+                        <div class="product-attributes">
+                          @if (product.attributes['Brick']) {
+                            <span>{{ product.attributes['Brick'] }}</span>
+                          }
+                          @if (product.attributes['Category']) {
+                            <span>{{ product.attributes['Category'] }}</span>
+                          }
+                        </div>
+                      </td>
+                      <td>
+                        <div class="size-list">
+                          @for (size of product.sizes; track size) {
+                            <span class="size-chip">{{ size }}</span>
+                          }
+                        </div>
+                      </td>
+                      <td>
+                        <label class="visually-hidden" [for]="'grade-' + product.id">
+                          Grade for {{ product.name }}
+                        </label>
+                        <select
+                          class="grade-select"
+                          [id]="'grade-' + product.id"
+                          [value]="selectedGrade(product.id)"
+                          [disabled]="isInCart(product.id)"
+                          (change)="changeGrade(product.id, $event)"
+                        >
+                          @for (grade of grades; track grade) {
+                            <option [value]="grade">{{ grade }}</option>
+                          }
+                        </select>
+                      </td>
+                      <td class="action-cell">
+                        <button
+                          class="add-button"
+                          type="button"
+                          [class.add-button-added]="isInCart(product.id)"
+                          [disabled]="isInCart(product.id)"
+                          [attr.aria-label]="
+                            isInCart(product.id)
+                              ? product.name + ' is in cart'
+                              : 'Add ' + product.name
+                          "
+                          (click)="addToCart(product)"
+                        >
+                          {{ isInCart(product.id) ? 'Added' : 'Add' }}
+                        </button>
+                      </td>
+                    </tr>
+                  } @empty {
+                    <tr>
+                      <td colspan="4" class="empty-search">
+                        No products match your search. Try another name or category.
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          } @else {
+            <div class="catalogue-empty">
+              <div class="empty-illustration" aria-hidden="true">
+                <span class="empty-sheet empty-sheet-back"></span>
+                <span class="empty-sheet empty-sheet-front"><i></i><i></i><i></i></span>
+              </div>
+              <h3>Your products will appear here</h3>
+              <p>Upload an Excel catalogue to browse products, their attributes and sizes.</p>
+              <button
+                class="button button-dark"
+                type="button"
+                [disabled]="busy()"
+                (click)="catalogueInput.click()"
+              >
+                Choose catalogue
+              </button>
+            </div>
+          }
+        </section>
+      </section>
+
+      <aside class="panel cart-panel">
+        <div class="panel-heading cart-heading">
+          <div>
+            <p class="section-kicker">YOUR SELECTION</p>
+            <h2>
+              Cart <span class="heading-count">{{ cart().length }}</span>
+            </h2>
+          </div>
+          @if (cart().length > 0) {
+            <button class="text-button remove-all" type="button" (click)="clearCart()">
+              Clear all
+            </button>
+          }
+        </div>
+
+        @if (cartProducts().length > 0) {
+          <div class="cart-list">
+            @for (entry of cartProducts(); track entry.product.id) {
+              <article class="cart-item">
+                <div class="cart-item-main">
+                  <div class="cart-item-title">{{ entry.product.name }}</div>
+                  <div class="cart-item-meta">
+                    {{ entry.product.colour || 'No colour' }}
+                    @if (entry.product.styleCode) {
+                      <span>· {{ entry.product.styleCode }}</span>
+                    }
+                  </div>
+                  <div class="cart-sizes">
+                    @for (size of entry.product.sizes; track size) {
+                      <span>{{ size }}</span>
+                    }
+                  </div>
+                </div>
+                <div class="cart-item-actions">
+                  <label class="visually-hidden" [for]="'cart-grade-' + entry.product.id">
+                    Grade for {{ entry.product.name }}
+                  </label>
+                  <select
+                    class="grade-select cart-grade-select"
+                    [id]="'cart-grade-' + entry.product.id"
+                    [value]="entry.item.grade"
+                    (change)="changeCartGrade(entry.product.id, $event)"
+                  >
+                    @for (grade of grades; track grade) {
+                      <option [value]="grade">Grade {{ grade }}</option>
+                    }
+                  </select>
+                  <button
+                    class="icon-button"
+                    type="button"
+                    [attr.aria-label]="'Remove ' + entry.product.name + ' from cart'"
+                    (click)="removeFromCart(entry.product.id)"
+                  >
+                    ×
+                  </button>
+                </div>
+              </article>
+            }
+          </div>
+          <div class="cart-footer">
+            <span
+              >{{ cart().length }} {{ cart().length === 1 ? 'product' : 'products' }} selected</span
+            >
+            <span class="cart-total">{{ cart().length }}</span>
+          </div>
+        } @else {
+          <div class="cart-empty">
+            <span class="cart-empty-icon" aria-hidden="true">＋</span>
+            <h3>Your cart is waiting</h3>
+            <p>
+              Add products from the catalogue. You can assign a different grade to every product.
+            </p>
+          </div>
+        }
+      </aside>
+    </div>
+
+    <section class="panel ratio-panel">
+      <div class="ratio-panel-heading">
+        <div>
+          <p class="section-kicker">STEP 03 <span>·</span> SIZE MIX</p>
+          <h2>Set grade-wise ratios</h2>
+          <p class="panel-description">
+            Each grade gets its own size mix. Choose which catalogue attributes define a ratio
+            group.
+          </p>
+        </div>
+        @if (savedPayload() && lastSavedAt()) {
+          <div class="saved-actions">
+            <div class="saved-indicator">
+              <span class="saved-check" aria-hidden="true">✓</span>
+              Last saved {{ formatSavedAt(lastSavedAt()!) }}
+            </div>
+            <button class="button button-outline" type="button" (click)="downloadRatios()">
+              <span aria-hidden="true">↓</span> Export JSON
+            </button>
+          </div>
+        } @else if (lastSavedAt()) {
+          <div class="saved-indicator">
+            <span class="saved-check" aria-hidden="true">✓</span>
+            Last saved {{ formatSavedAt(lastSavedAt()!) }}
+          </div>
+        }
+      </div>
+
+      @if (cart().length > 0) {
+        <div class="grouping-control">
+          <div class="grouping-copy">
+            <span class="grouping-icon" aria-hidden="true">⌘</span>
+            <div>
+              <h3>Group ratios by</h3>
+              <p>Combine attributes to create more specific ratio groups.</p>
+            </div>
+          </div>
+          <div class="attribute-options">
+            @for (key of attributeKeys(); track key) {
+              <label
+                class="attribute-option"
+                [class.attribute-option-selected]="isGroupingAttributeSelected(key)"
+              >
+                <input
+                  type="checkbox"
+                  [checked]="isGroupingAttributeSelected(key)"
+                  (change)="toggleGroupingAttribute(key, $event)"
+                />
+                <span>{{ attributeLabel(key) }}</span>
+              </label>
+            } @empty {
+              <span class="no-attributes">No grouping attributes found in this catalogue.</span>
+            }
+          </div>
+        </div>
+
+        <div class="ratio-groups">
+          @for (group of ratioGroups(); track group.id) {
+            <article class="ratio-group">
+              <div class="ratio-group-heading">
+                <div
+                  class="grade-avatar"
+                  [class]="'grade-avatar grade-' + group.grade.toLowerCase()"
+                >
+                  {{ group.grade }}
+                </div>
+                <div class="ratio-group-title">
+                  <h3>{{ group.label }}</h3>
+                  <p>
+                    Grade {{ group.grade }} <span>·</span>
+                    {{ group.productIds.length }}
+                    {{ group.productIds.length === 1 ? 'product' : 'products' }}
+                  </p>
+                </div>
+              </div>
+              <div class="ratio-inputs">
+                @for (size of group.sizes; track size) {
+                  <label class="ratio-input">
+                    <span>{{ size }}</span>
+                    <input
+                      type="number"
+                      min="0"
+                      step="1"
+                      inputmode="numeric"
+                      [attr.aria-label]="'Grade ' + group.grade + ', size ' + size + ' ratio'"
+                      [value]="ratioValue(group.id, size)"
+                      (input)="onRatioInput($event, group.id, size)"
+                    />
+                  </label>
+                }
+              </div>
+            </article>
+          }
+        </div>
+
+        @if (saveError()) {
+          <p class="save-error" role="alert">{{ saveError() }}</p>
+        }
+
+        <div class="ratio-actions">
+          <p>Ratios apply to every product in the same attribute group and grade.</p>
+          <div class="ratio-action-buttons">
+            <button class="button button-dark" type="button" (click)="saveRatios()">
+              Save ratios <span aria-hidden="true">↗</span>
+            </button>
+          </div>
+        </div>
+      } @else {
+        <div class="ratio-empty">
+          <div class="ratio-empty-icon" aria-hidden="true">↗</div>
+          <div>
+            <h3>Your ratio groups will appear here</h3>
+            <p>Add products to your cart to set a separate size ratio for each grade.</p>
+          </div>
+        </div>
+      }
+    </section>
+
+    <footer class="page-footer">
+      <span>LOOM <span class="footer-divider">/</span> ASSORTMENT TOOLS</span>
+      <span>Ratios are stored locally in this browser.</span>
+    </footer>
+  </main>
+</div>
